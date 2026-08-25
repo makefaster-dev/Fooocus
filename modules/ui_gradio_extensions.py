@@ -53,6 +53,24 @@ def css_html():
     return head
 
 
+def enable_response_compression():
+    """Serve gzip-compressed responses to clients that accept them.
+
+    Gradio's built-in server sends every response uncompressed; the entry
+    document plus the frontend bundles are several megabytes of highly
+    compressible text, all on the first-paint critical path.
+    """
+    create_app_original = gr.routes.App.create_app
+
+    def create_app_with_compression(*args, **kwargs):
+        app = create_app_original(*args, **kwargs)
+        from starlette.middleware.gzip import GZipMiddleware
+        app.add_middleware(GZipMiddleware, minimum_size=1024)
+        return app
+
+    gr.routes.App.create_app = create_app_with_compression
+
+
 def reload_javascript():
     js = javascript_html()
     css = css_html()
