@@ -22,23 +22,39 @@ def webpath(fn):
     return f'file={web_path}?{os.path.getmtime(fn)}'
 
 
+MERGED_JS_FILES = [
+    'javascript/script.js',
+    'javascript/contextMenus.js',
+    'javascript/localization.js',
+    'javascript/zoom.js',
+    'javascript/edit-attention.js',
+    'javascript/viewer.js',
+    'javascript/imageviewer.js',
+]
+
+
+def merged_javascript():
+    """Concatenate the UI support scripts into one payload.
+
+    Served as a single script, they cost one request on the parser-blocking
+    critical path instead of seven tiny HTTP/1.1 round trips.
+    """
+    parts = []
+    for fn in MERGED_JS_FILES:
+        full = os.path.join(script_path, fn)
+        with open(full, 'r', encoding='utf8') as f:
+            parts.append(f'// {fn}\n' + f.read())
+    return ';\n'.join(parts)
+
+
+def merged_javascript_mtime():
+    return max(os.path.getmtime(os.path.join(script_path, fn)) for fn in MERGED_JS_FILES)
+
+
 def javascript_html():
-    script_js_path = webpath('javascript/script.js')
-    context_menus_js_path = webpath('javascript/contextMenus.js')
-    localization_js_path = webpath('javascript/localization.js')
-    zoom_js_path = webpath('javascript/zoom.js')
-    edit_attention_js_path = webpath('javascript/edit-attention.js')
-    viewer_js_path = webpath('javascript/viewer.js')
-    image_viewer_js_path = webpath('javascript/imageviewer.js')
     samples_path = webpath(os.path.abspath('./sdxl_styles/samples/fooocus_v2.jpg'))
     head = f'<script type="text/javascript">{localization_js(args_manager.args.language)}</script>\n'
-    head += f'<script type="text/javascript" src="{script_js_path}"></script>\n'
-    head += f'<script type="text/javascript" src="{context_menus_js_path}"></script>\n'
-    head += f'<script type="text/javascript" src="{localization_js_path}"></script>\n'
-    head += f'<script type="text/javascript" src="{zoom_js_path}"></script>\n'
-    head += f'<script type="text/javascript" src="{edit_attention_js_path}"></script>\n'
-    head += f'<script type="text/javascript" src="{viewer_js_path}"></script>\n'
-    head += f'<script type="text/javascript" src="{image_viewer_js_path}"></script>\n'
+    head += f'<script type="text/javascript" src="fooocus-scripts.js?{merged_javascript_mtime()}"></script>\n'
     head += f'<meta name="samples-path" content="{samples_path}">\n'
 
     if args_manager.args.theme:
@@ -109,6 +125,14 @@ def enable_response_compression():
         app = create_app_original(*args, **kwargs)
         from starlette.middleware.gzip import GZipMiddleware
         app.add_middleware(GZipMiddleware, minimum_size=1024)
+
+        from starlette.responses import Response
+        merged = merged_javascript()
+
+        @app.get('/fooocus-scripts.js')
+        def fooocus_scripts():
+            return Response(content=merged, media_type='application/javascript')
+
         return app
 
     gr.routes.App.create_app = create_app_with_compression
