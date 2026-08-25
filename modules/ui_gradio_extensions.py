@@ -53,6 +53,49 @@ def css_html():
     return head
 
 
+def boot_shell_html():
+    """A static skeleton of the initial UI, painted straight from the document.
+
+    The real prompt panel only appears once the frontend bundle has loaded and
+    mounted, which is the last thing the first load waits on. Painting the same
+    panel from static HTML gives users the page's key surface immediately; the
+    shell removes itself the moment the app mounts.
+    """
+    # System font stack only: a webfont still loading would render the shell
+    # invisible during its font-block period, defeating the early paint.
+    font = "font-family:ui-sans-serif,system-ui,-apple-system,sans-serif;"
+    return (
+        '<div id="fooocus-boot-shell" aria-hidden="true" style="position:fixed;inset:0;z-index:999;'
+        'background:#fff;display:flex;flex-direction:column;align-items:center;padding:10px 16px;pointer-events:none;">'
+        '<div style="width:100%;max-width:1280px;display:flex;flex-direction:column;gap:10px;">'
+        f'<textarea readonly tabindex="-1" placeholder="Type prompt here or paste parameters." style="{font}'
+        'width:100%;box-sizing:border-box;height:110px;font-size:17px;color:#9ca3af;'
+        'border:1px solid #e5e7eb;border-radius:8px;padding:12px 14px;resize:none;outline:none;background:#fff;'
+        'box-shadow:0 1px 2px rgba(0,0,0,.04);"></textarea>'
+        '<div style="width:140px;height:44px;border-radius:8px;'
+        'background:linear-gradient(90deg,#f97316,#ea580c);display:flex;align-items:center;justify-content:center;">'
+        f'<span style="{font}font-size:18px;font-weight:600;color:#fff;">Generate</span>'
+        '</div></div></div>'
+    )
+
+
+def boot_shell_removal_js():
+    # The shell must outlive gradio's own boot spinner: it is only removed once
+    # the real app container is in the DOM (or after a hard timeout).
+    return (
+        '<script>(function(){'
+        'var s=document.getElementById("fooocus-boot-shell");if(!s)return;'
+        'var o=null;'
+        'function done(){if(s&&s.parentNode){s.parentNode.removeChild(s);}s=null;if(o){o.disconnect();o=null;}}'
+        'function ready(){return document.getElementById("positive_prompt");}'
+        'if(ready()){done();return;}'
+        'o=new MutationObserver(function(){if(ready()){done();}});'
+        'o.observe(document.body,{childList:true,subtree:true});'
+        'setTimeout(done,30000);'
+        '})();</script>'
+    )
+
+
 def enable_response_compression():
     """Serve gzip-compressed responses to clients that accept them.
 
@@ -75,10 +118,14 @@ def reload_javascript():
     js = javascript_html()
     css = css_html()
 
+    shell = boot_shell_html()
+    shell_js = boot_shell_removal_js()
+
     def template_response(*args, **kwargs):
         res = GradioTemplateResponseOriginal(*args, **kwargs)
         res.body = res.body.replace(b'</head>', f'{js}</head>'.encode("utf8"))
-        res.body = res.body.replace(b'</body>', f'{css}</body>'.encode("utf8"))
+        res.body = res.body.replace(b'<gradio-app', f'{shell}<gradio-app'.encode("utf8"), 1)
+        res.body = res.body.replace(b'</body>', f'{shell_js}{css}</body>'.encode("utf8"))
         res.init_headers()
         return res
 
