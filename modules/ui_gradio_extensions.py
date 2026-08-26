@@ -144,9 +144,30 @@ def enable_response_compression():
     gr.routes.App.create_app = create_app_with_compression
 
 
+def strip_inline_config(body):
+    """Serve the app config from its endpoint instead of inlining it.
+
+    The serialized config is ~95% of the document. Removing it lets the
+    document arrive and paint in a fraction of the bytes; the frontend
+    falls back to fetching the config endpoint when the inline blob is
+    absent. Only done when no localization is active, since the translation
+    script reads the inline config directly.
+    """
+    start = body.find(b'<script>window.gradio_config =')
+    if start == -1:
+        return body
+    end = body.find(b'</script>', start)
+    if end == -1:
+        return body
+    return body[:start] + body[end + len(b'</script>'):]
+
+
 def reload_javascript():
     js = javascript_html()
     css = css_html()
+
+    import modules.localization
+    has_localization = bool(modules.localization.current_translation)
 
     shell = boot_shell_html()
     shell_js = boot_shell_removal_js()
@@ -156,6 +177,8 @@ def reload_javascript():
         res.body = res.body.replace(b'</head>', f'{js}</head>'.encode("utf8"))
         res.body = res.body.replace(b'<gradio-app', f'{shell}<gradio-app'.encode("utf8"), 1)
         res.body = res.body.replace(b'</body>', f'{shell_js}{css}</body>'.encode("utf8"))
+        if not has_localization:
+            res.body = strip_inline_config(res.body)
         res.init_headers()
         return res
 
