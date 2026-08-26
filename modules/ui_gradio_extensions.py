@@ -43,8 +43,14 @@ def merged_javascript():
     for fn in MERGED_JS_FILES:
         full = os.path.join(script_path, fn)
         with open(full, 'r', encoding='utf8') as f:
-            parts.append(f'// {fn}\n' + f.read())
-    return ';\n'.join(parts)
+            parts.append(f.read())
+    merged = ';\n'.join(parts)
+    try:
+        from rjsmin import jsmin
+        merged = jsmin(merged)
+    except ImportError:
+        pass
+    return merged
 
 
 def merged_javascript_mtime():
