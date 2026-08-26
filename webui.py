@@ -20,7 +20,7 @@ from extras.inpaint_mask import SAMOptions
 
 from modules.sdxl_styles import legal_style_names
 from modules.private_logger import get_current_html_path
-from modules.ui_gradio_extensions import reload_javascript
+from modules.ui_gradio_extensions import reload_javascript, enable_response_compression
 from modules.auth import auth_enabled, check_auth
 from modules.util import is_json
 
@@ -144,6 +144,7 @@ def inpaint_mode_change(mode, inpaint_engine_version):
 
 
 reload_javascript()
+enable_response_compression()
 
 title = f'Fooocus {fooocus_version.version}'
 
