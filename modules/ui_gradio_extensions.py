@@ -60,7 +60,9 @@ def merged_javascript_mtime():
 def javascript_html():
     samples_path = webpath(os.path.abspath('./sdxl_styles/samples/fooocus_v2.jpg'))
     head = f'<script type="text/javascript">{localization_js(args_manager.args.language)}</script>\n'
-    head += f'<script type="text/javascript" src="fooocus-scripts.js?{merged_javascript_mtime()}"></script>\n'
+    # `defer` keeps document-order execution (before DOMContentLoaded and long
+    # before the app mounts) without blocking the HTML parser on the fetch.
+    head += f'<script type="text/javascript" defer src="fooocus-scripts.js?{merged_javascript_mtime()}"></script>\n'
     head += f'<meta name="samples-path" content="{samples_path}">\n'
 
     if args_manager.args.theme:
@@ -159,7 +161,11 @@ def strip_inline_config(body):
     end = body.find(b'</script>', start)
     if end == -1:
         return body
-    return body[:start] + body[end + len(b'</script>'):]
+    body = body[:start] + body[end + len(b'</script>'):]
+    # Start the config download at document parse so app mount does not wait
+    # a full round trip after the bundle loads.
+    preload = b'<link rel="preload" href="config" as="fetch" crossorigin="anonymous">'
+    return body.replace(b'</head>', preload + b'</head>', 1)
 
 
 def reload_javascript():
