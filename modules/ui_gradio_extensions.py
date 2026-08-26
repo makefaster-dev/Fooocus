@@ -161,11 +161,7 @@ def strip_inline_config(body):
     end = body.find(b'</script>', start)
     if end == -1:
         return body
-    body = body[:start] + body[end + len(b'</script>'):]
-    # Start the config download at document parse so app mount does not wait
-    # a full round trip after the bundle loads.
-    preload = b'<link rel="preload" href="config" as="fetch" crossorigin="anonymous">'
-    return body.replace(b'</head>', preload + b'</head>', 1)
+    return body[:start] + body[end + len(b'</script>'):]
 
 
 def reload_javascript():
